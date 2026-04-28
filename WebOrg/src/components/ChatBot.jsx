@@ -14,19 +14,18 @@ export default function ChatBot() {
 
     try {
       const res = await axios.post("http://localhost:5001/chatbot", {
-        message: input
+        message: input,
       });
-
       const botMsg = {
         sender: "bot",
-        text: res.data.reply
+        text: res.data?.reply || res.data || "Bot tidak memberikan jawaban 😢",
       };
 
       setMessages((prev) => [...prev, botMsg]);
     } catch (err) {
       setMessages((prev) => [
         ...prev,
-        { sender: "bot", text: "Server error 😢" }
+        { sender: "bot", text: "Server error 😢" },
       ]);
     }
 
@@ -46,7 +45,6 @@ export default function ChatBot() {
       {/* CHATBOX */}
       {open && (
         <div className="fixed bottom-20 right-6 w-[400px] h-[550px] bg-white shadow-2xl rounded-2xl flex flex-col z-50 border">
-
           {/* HEADER */}
           <div className="bg-indigo-600 text-white p-4 flex justify-between items-center rounded-t-2xl">
             <h2 className="font-bold text-lg">AI Assistant</h2>

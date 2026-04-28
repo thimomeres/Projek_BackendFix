@@ -1,6 +1,6 @@
 import axios from "axios";
 
-const API_URL = "http://localhost:5001/organizations";
+const API_URL = "http://localhost:5001/api/organizations";
 
 // =======================
 // AMBIL TOKEN
@@ -10,13 +10,18 @@ const getToken = () => {
 };
 
 // =======================
-// HEADER AUTH
+// HEADER AUTH (GLOBAL)
 // =======================
-const authHeader = () => ({
-  headers: {
-    Authorization: `Bearer ${getToken()}`
-  }
-});
+const authHeader = () => {
+  const token = getToken();
+
+  return {
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: token ? `Bearer ${token}` : "",
+    },
+  };
+};
 
 // =======================
 // GET ALL (PUBLIC)
@@ -45,14 +50,21 @@ export const getOrgById = async (id) => {
 };
 
 // =======================
-// CREATE (PROTECTED)
+// CREATE (FIX UTAMA)
 // =======================
 export const createOrg = async (data) => {
   try {
+    console.log("CREATE PAYLOAD:", data); // 🔥 DEBUG
+
     const res = await axios.post(API_URL, data, authHeader());
+
     return res.data;
   } catch (err) {
     console.error("CREATE ERROR:", err.response?.data || err);
+
+    if (err.response?.status === 400) {
+      alert(err.response.data);
+    }
 
     if (err.response?.status === 401) {
       alert("Session habis, silakan login ulang!");
@@ -69,7 +81,10 @@ export const createOrg = async (data) => {
 // =======================
 export const updateOrg = async (id, data) => {
   try {
+    console.log("UPDATE PAYLOAD:", data); // 🔥 DEBUG
+
     const res = await axios.put(`${API_URL}/${id}`, data, authHeader());
+
     return res.data;
   } catch (err) {
     console.error("UPDATE ERROR:", err.response?.data || err);

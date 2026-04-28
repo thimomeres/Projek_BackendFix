@@ -7,7 +7,7 @@ export default function AdminList() {
 
   const loadData = async () => {
     const data = await getAllOrgs();
-    setOrgs(data);
+    setOrgs(data || []);
   };
 
   useEffect(() => {
@@ -19,6 +19,15 @@ export default function AdminList() {
       await deleteOrg(id);
       loadData();
     }
+  };
+
+  // 🔥 FIX: ambil ketua dari array
+  const getKetua = (pengurus) => {
+    if (!Array.isArray(pengurus)) return "-";
+
+    const ketua = pengurus.find((p) => p.jabatan?.toLowerCase() === "ketua");
+
+    return ketua?.nama || "-";
   };
 
   return (
@@ -44,26 +53,38 @@ export default function AdminList() {
         </thead>
 
         <tbody>
-          {orgs.map((org) => (
-            <tr key={org.id} className="border-b">
-              <td className="p-3">{org.name}</td>
-              <td className="p-3">{org.pengurus?.ketua?.nama || "-"}</td>
-              <td className="p-3 space-x-2">
-                <Link
-                  to={`/admin/edit/${org.id}`}
-                  className="px-3 py-1 bg-yellow-500 text-white rounded"
-                >
-                  Edit
-                </Link>
-                <button
-                  onClick={() => handleDelete(org.id)}
-                  className="px-3 py-1 bg-red-600 text-white rounded"
-                >
-                  Hapus
-                </button>
+          {orgs.length > 0 ? (
+            orgs.map((org) => (
+              <tr key={org.id} className="border-b">
+                <td className="p-3">{org.name || "-"}</td>
+
+                {/* 🔥 FIX DI SINI */}
+                <td className="p-3">{getKetua(org.pengurus)}</td>
+
+                <td className="p-3 space-x-2">
+                  <Link
+                    to={`/admin/edit/${org.id}`}
+                    className="px-3 py-1 bg-yellow-500 text-white rounded"
+                  >
+                    Edit
+                  </Link>
+
+                  <button
+                    onClick={() => handleDelete(org.id)}
+                    className="px-3 py-1 bg-red-600 text-white rounded"
+                  >
+                    Hapus
+                  </button>
+                </td>
+              </tr>
+            ))
+          ) : (
+            <tr>
+              <td colSpan="3" className="text-center p-4 text-gray-500">
+                Tidak ada data organisasi
               </td>
             </tr>
-          ))}
+          )}
         </tbody>
       </table>
     </div>

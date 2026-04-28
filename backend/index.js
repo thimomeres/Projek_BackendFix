@@ -2,11 +2,18 @@ const express = require("express");
 const cors = require("cors");
 const mysql = require("mysql2");
 const jwt = require("jsonwebtoken");
-const axios = require("axios");
+const multer = require("multer");
 
 const app = express();
 app.use(cors());
 app.use(express.json());
+
+// =======================
+// 🔥 MULTER MEMORY (BASE64)
+// =======================
+const upload = multer({
+  storage: multer.memoryStorage(),
+});
 
 // =======================
 // CONFIG
@@ -14,22 +21,22 @@ app.use(express.json());
 const SECRET_KEY = "secret123";
 
 // =======================
-// CONNECT MYSQL
+// MYSQL
 // =======================
 const db = mysql.createConnection({
   host: "localhost",
   user: "root",
   password: "",
-  database: "weborg"
+  database: "weborg",
 });
 
-db.connect(err => {
+db.connect((err) => {
   if (err) console.log(err);
   else console.log("MySQL connected");
 });
 
 // =======================
-// MIDDLEWARE AUTH
+// AUTH
 // =======================
 const verifyToken = (req, res, next) => {
   const authHeader = req.headers.authorization;
@@ -55,10 +62,6 @@ const verifyToken = (req, res, next) => {
 app.post("/login", (req, res) => {
   const { username, password } = req.body;
 
-  if (!username || !password) {
-    return res.status(400).json({ message: "Input tidak lengkap" });
-  }
-
   db.query(
     "SELECT * FROM users WHERE username=? AND password=?",
     [username, password],
@@ -69,21 +72,17 @@ app.post("/login", (req, res) => {
         return res.status(401).json({ message: "Login gagal" });
       }
 
-      const user = result[0];
-
-      const token = jwt.sign(
-        { id: user.id, username: user.username },
-        SECRET_KEY,
-        { expiresIn: "1h" }
-      );
+      const token = jwt.sign({ id: result[0].id }, SECRET_KEY, {
+        expiresIn: "1h",
+      });
 
       res.json({ token });
-    }
+    },
   );
 });
 
 // =======================
-// HELPER DESCRIPTION
+// HELPER
 // =======================
 const formatDescription = (desc) => {
   if (!desc) return [];
@@ -105,20 +104,20 @@ app.get("/organizations", (req, res) => {
 
     const grouped = {};
 
-    result.forEach(row => {
+    result.forEach((row) => {
       if (!grouped[row.id]) {
         grouped[row.id] = {
           id: row.id,
           name: row.nama_organisasi,
           image: row.foto_organisasi,
-          description: formatDescription(row.deskripsi), // ✅ FIX
+          description: formatDescription(row.deskripsi),
           pengurus: {
             ketua: null,
             wakil: null,
             sekretaris: null,
             bendahara: null,
-            advisor: []
-          }
+            advisor: [],
+          },
         };
       }
 
@@ -126,12 +125,12 @@ app.get("/organizations", (req, res) => {
         if (row.jabatan === "advisor") {
           grouped[row.id].pengurus.advisor.push({
             nama: row.nama,
-            image: row.foto
+            image: row.foto,
           });
         } else {
           grouped[row.id].pengurus[row.jabatan] = {
             nama: row.nama,
-            image: row.foto
+            image: row.foto,
           };
         }
       }
@@ -141,6 +140,77 @@ app.get("/organizations", (req, res) => {
   });
 });
 
+// =======================
+// CREATE (BASE64)
+// =======================
+app.post("/organizations", verifyToken, upload.any(), (req, res) => {
+  try {
+    const files = Array.isArray(req.files) ? req.files : [];
+
+    const name = req.body.name;
+    const description = req.body.description;
+
+    if (!name) {
+      return res.status(400).json({ error: "Nama wajib" });
+    }
+
+    // 🔥 ORGANISASI IMAGE
+    const imageFile = files.find((f) => f.fieldname === "image");
+    const image = imageFile ? imageFile.buffer.toString("base64") : null;
+
+    db.query(
+      "INSERT INTO organizations (nama_organisasi, foto_organisasi, deskripsi) VALUES (?, ?, ?)",
+      [name, image, description],
+      (err, result) => {
+        if (err) return res.status(500).json(err);
+
+        const orgId = result.insertId;
+        const dataPengurus = [];
+
+        ["ketua", "wakil", "sekretaris", "bendahara"].forEach((role) => {
+          const nama = req.body[`${role}_nama`];
+
+          const file = files.find((f) => f.fieldname === `${role}_image`);
+          const foto = file ? file.buffer.toString("base64") : null;
+
+          if (nama) {
+            dataPengurus.push([orgId, role, nama, foto]);
+          }
+        });
+
+        Object.keys(req.body).forEach((key) => {
+          if (key.startsWith("advisor_") && key.endsWith("_nama")) {
+            const index = key.split("_")[1];
+
+            const nama = req.body[key];
+
+            const file = files.find(
+              (f) => f.fieldname === `advisor_${index}_image`,
+            );
+
+            const foto = file ? file.buffer.toString("base64") : null;
+
+            if (nama) {
+              dataPengurus.push([orgId, "advisor", nama, foto]);
+            }
+          }
+        });
+
+        if (dataPengurus.length > 0) {
+          db.query(
+            "INSERT INTO pengurus (org_id, jabatan, nama, foto) VALUES ?",
+            [dataPengurus],
+          );
+        }
+
+        res.json({ message: "SUCCESS" });
+      },
+    );
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Server error" });
+  }
+});
 // =======================
 // GET BY ID
 // =======================
@@ -167,22 +237,22 @@ app.get("/organizations/:id", (req, res) => {
         wakil: null,
         sekretaris: null,
         bendahara: null,
-        advisor: []
-      }
+        advisor: [],
+      },
     };
 
-    result.forEach(row => {
+    result.forEach((row) => {
       if (!row.jabatan) return;
 
       if (row.jabatan === "advisor") {
         org.pengurus.advisor.push({
           nama: row.nama,
-          image: row.foto
+          image: row.foto,
         });
       } else {
         org.pengurus[row.jabatan] = {
           nama: row.nama,
-          image: row.foto
+          image: row.foto,
         };
       }
     });
@@ -194,49 +264,98 @@ app.get("/organizations/:id", (req, res) => {
 // =======================
 // CREATE
 // =======================
-app.post("/organizations", verifyToken, (req, res) => {
-  const { name, image, description, pengurus } = req.body;
+app.post("/organizations", verifyToken, upload.any(), (req, res) => {
+  try {
+    console.log("BODY:", req.body);
+    console.log("FILES:", req.files);
 
-  const desc = Array.isArray(description)
-    ? description[0]
-    : description;
+    const files = req.files || [];
 
-  db.query(
-    "INSERT INTO organizations (nama_organisasi, foto_organisasi, deskripsi) VALUES (?, ?, ?)",
-    [name, image, desc],
-    (err, result) => {
-      if (err) return res.status(500).json(err);
+    const name = req.body?.name;
+    const description = req.body?.description;
 
-      const orgId = result.insertId;
-      const dataPengurus = [];
-
-      ["ketua", "wakil", "sekretaris", "bendahara"].forEach(role => {
-        if (pengurus?.[role]?.nama) {
-          dataPengurus.push([
-            orgId,
-            role,
-            pengurus[role].nama,
-            pengurus[role].image
-          ]);
-        }
-      });
-
-      pengurus?.advisor?.forEach(a => {
-        if (a.nama) {
-          dataPengurus.push([orgId, "advisor", a.nama, a.image]);
-        }
-      });
-
-      if (dataPengurus.length > 0) {
-        db.query(
-          "INSERT INTO pengurus (org_id, jabatan, nama, foto) VALUES ?",
-          [dataPengurus]
-        );
-      }
-
-      res.json({ message: "Created" });
+    if (!name) {
+      return res.status(400).json({ error: "Nama organisasi wajib diisi" });
     }
-  );
+
+    // =====================
+    // ORGANISASI
+    // =====================
+    const imageFile = files.find((f) => f.fieldname === "image");
+    const image = imageFile ? imageFile.filename : null;
+
+    db.query(
+      "INSERT INTO organizations (nama_organisasi, foto_organisasi, deskripsi) VALUES (?, ?, ?)",
+      [name, image, description],
+      (err, result) => {
+        if (err) {
+          console.error("DB ERROR:", err);
+          return res.status(500).json(err);
+        }
+
+        const orgId = result.insertId;
+        const dataPengurus = [];
+
+        // =====================
+        // PENGURUS UTAMA
+        // =====================
+        ["ketua", "wakil", "sekretaris", "bendahara"].forEach((role) => {
+          const nama = req.body?.[`${role}_nama`] || null;
+
+          const file = files.find((f) => f.fieldname === `${role}_image`);
+          const foto = file ? file.filename : null;
+
+          if (nama) {
+            dataPengurus.push([orgId, role, nama, foto]);
+          }
+        });
+
+        // =====================
+        // ADVISOR
+        // =====================
+        Object.keys(req.body || {}).forEach((key) => {
+          if (key.startsWith("advisor_") && key.endsWith("_nama")) {
+            const index = key.split("_")[1];
+
+            const nama = req.body[key];
+
+            const file = files.find(
+              (f) => f.fieldname === `advisor_${index}_image`,
+            );
+
+            const foto = file ? file.filename : null;
+
+            if (nama) {
+              dataPengurus.push([orgId, "advisor", nama, foto]);
+            }
+          }
+        });
+
+        // =====================
+        // INSERT PENGURUS
+        // =====================
+        if (dataPengurus.length > 0) {
+          db.query(
+            "INSERT INTO pengurus (org_id, jabatan, nama, foto) VALUES ?",
+            [dataPengurus],
+            (err2) => {
+              if (err2) {
+                console.error("PENGURUS ERROR:", err2);
+              }
+            },
+          );
+        }
+
+        res.json({
+          message: "Created success",
+          orgId: orgId,
+        });
+      },
+    );
+  } catch (err) {
+    console.error("SERVER ERROR:", err);
+    res.status(500).json({ error: "Server error" });
+  }
 });
 
 // =======================
@@ -246,9 +365,7 @@ app.put("/organizations/:id", verifyToken, (req, res) => {
   const { name, image, description, pengurus } = req.body;
   const id = req.params.id;
 
-  const desc = Array.isArray(description)
-    ? description[0]
-    : description;
+  const desc = Array.isArray(description) ? description[0] : description;
 
   db.query(
     "UPDATE organizations SET nama_organisasi=?, foto_organisasi=?, deskripsi=? WHERE id=?",
@@ -260,18 +377,18 @@ app.put("/organizations/:id", verifyToken, (req, res) => {
 
       const dataPengurus = [];
 
-      ["ketua", "wakil", "sekretaris", "bendahara"].forEach(role => {
+      ["ketua", "wakil", "sekretaris", "bendahara"].forEach((role) => {
         if (pengurus?.[role]?.nama) {
           dataPengurus.push([
             id,
             role,
             pengurus[role].nama,
-            pengurus[role].image
+            pengurus[role].image,
           ]);
         }
       });
 
-      pengurus?.advisor?.forEach(a => {
+      pengurus?.advisor?.forEach((a) => {
         if (a.nama) {
           dataPengurus.push([id, "advisor", a.nama, a.image]);
         }
@@ -280,12 +397,12 @@ app.put("/organizations/:id", verifyToken, (req, res) => {
       if (dataPengurus.length > 0) {
         db.query(
           "INSERT INTO pengurus (org_id, jabatan, nama, foto) VALUES ?",
-          [dataPengurus]
+          [dataPengurus],
         );
       }
 
       res.json({ message: "Updated" });
-    }
+    },
   );
 });
 
@@ -293,14 +410,10 @@ app.put("/organizations/:id", verifyToken, (req, res) => {
 // DELETE
 // =======================
 app.delete("/organizations/:id", verifyToken, (req, res) => {
-  db.query(
-    "DELETE FROM organizations WHERE id=?",
-    [req.params.id],
-    (err) => {
-      if (err) return res.status(500).json(err);
-      res.json({ message: "Deleted" });
-    }
-  );
+  db.query("DELETE FROM organizations WHERE id=?", [req.params.id], (err) => {
+    if (err) return res.status(500).json(err);
+    res.json({ message: "Deleted" });
+  });
 });
 
 // =======================
@@ -326,7 +439,7 @@ app.post("/chatbot", (req, res) => {
 
     if (!orgName) {
       return res.json({
-        reply: `Contoh: siapa ${label.toLowerCase()} dari BEM`
+        reply: `Contoh: siapa ${label.toLowerCase()} dari BEM`,
       });
     }
 
@@ -344,12 +457,12 @@ app.post("/chatbot", (req, res) => {
 
       if (result.length === 0) {
         return res.json({
-          reply: `${label} dari ${orgName} tidak ditemukan`
+          reply: `${label} dari ${orgName} tidak ditemukan`,
         });
       }
 
       res.json({
-        reply: `${label} dari ${result[0].nama_organisasi} adalah ${result[0].nama}`
+        reply: `${label} dari ${result[0].nama_organisasi} adalah ${result[0].nama}`,
       });
     });
   };
@@ -401,7 +514,7 @@ app.post("/chatbot", (req, res) => {
       }
 
       res.json({
-        reply: result[0].deskripsi
+        reply: result[0].deskripsi,
       });
     });
 
@@ -412,7 +525,8 @@ app.post("/chatbot", (req, res) => {
   // DEFAULT
   // =========================
   res.json({
-    reply: "Saya bisa bantu info organisasi 😊\nContoh:\n- siapa ketua dari BEM\n- siapa bendahara dari UKM Musik"
+    reply:
+      "Saya bisa bantu info organisasi 😊\nContoh:\n- siapa ketua dari BEM\n- siapa bendahara dari UKM Musik",
   });
 });
 

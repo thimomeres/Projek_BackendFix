@@ -2,31 +2,35 @@ import Header from "./components/Header.jsx";
 import Footer from "./components/Footer.jsx";
 import Home from "./components/Home/Home.jsx";
 import CardDetail from "./pages/CardDetail.jsx";
-import AdminList from "./pages/admin/AdminList.jsx";
+import AdminDashboard from "./pages/admin/AdminDashboard.jsx";
 import AddOrg from "./pages/admin/AddOrg.jsx";
 import EditOrg from "./pages/admin/EditOrg.jsx";
 import Login from "./pages/Login.jsx";
 import ChatBot from "./components/ChatBot";
+import LoginChoice from "./pages/LoginChoice";
+import UserLogin from "./pages/UserLogin";
+import Register from "./pages/Register";
 
-import {
-  Routes,
-  Route,
-  Navigate,
-  useLocation
-} from "react-router-dom";
+// 🔥 IMPORT RECOMMEND (SESUAI FOLDER KAMU)
+import Recommend from "./pages/Recommendation/ Recommend.jsx";
 
+import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { useState, useEffect } from "react";
 
 export default function App() {
   const location = useLocation();
-  const isLoginPage = location.pathname === "/login";
 
-  // 🔥 STATE LOGIN (INI YANG PENTING)
-  const [isLoggedIn, setIsLoggedIn] = useState(
-    !!localStorage.getItem("token")
-  );
+  // 🔥 halaman tanpa header/footer
+  const isAuthPage =
+    location.pathname === "/" ||
+    location.pathname === "/login" ||
+    location.pathname === "/user-login" ||
+    location.pathname === "/register";
 
-  // 🔥 AGAR AUTO UPDATE KALAU LOGIN
+  // 🔐 LOGIN STATE
+  const [isLoggedIn, setIsLoggedIn] = useState(!!localStorage.getItem("token"));
+
+  // 🔄 AUTO UPDATE
   useEffect(() => {
     const checkLogin = () => {
       setIsLoggedIn(!!localStorage.getItem("token"));
@@ -39,67 +43,107 @@ export default function App() {
     };
   }, []);
 
-  // 🔒 PROTECTED ROUTE
+  // 🔒 USER PROTECT
   const ProtectedRoute = ({ children }) => {
     if (!isLoggedIn) {
-      return (
-        <Navigate
-          to="/login"
-          state={{ from: location.pathname }}
-          replace
-        />
-      );
+      return <Navigate to="/" replace />;
     }
+    return children;
+  };
+
+  // 🔒 ADMIN PROTECT
+  const ProtectedAdminRoute = ({ children }) => {
+    const role = localStorage.getItem("role");
+
+    if (!isLoggedIn || role !== "admin") {
+      return <Navigate to="/" replace />;
+    }
+
     return children;
   };
 
   return (
     <div className="min-h-screen flex flex-col w-screen bg-[url('/uk.jpg')] bg-cover bg-center bg-no-repeat">
-
-      {!isLoginPage && <Header />}
+      {/* HEADER */}
+      {!isAuthPage && <Header />}
 
       <main className="flex-1 max-w-6xl mx-auto w-full p-6">
         <Routes>
+          {/* 🔥 LANDING */}
+          <Route path="/" element={<LoginChoice />} />
 
-          {/* PUBLIC */}
-          <Route path="/" element={<Home />} />
-          <Route path="/organization/:id" element={<CardDetail />} />
+          {/* AUTH */}
           <Route path="/login" element={<Login />} />
+          <Route path="/user-login" element={<UserLogin />} />
+          <Route path="/register" element={<Register />} />
 
-          {/* ADMIN */}
+          {/* 🔒 USER AREA */}
+          <Route
+            path="/home"
+            element={
+              <ProtectedRoute>
+                <Home />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/organization/:id"
+            element={
+              <ProtectedRoute>
+                <CardDetail />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* 🔥 AI RECOMMEND */}
+          <Route
+            path="/recommend"
+            element={
+              <ProtectedRoute>
+                <Recommend />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* 🔒 ADMIN */}
           <Route
             path="/admin"
             element={
-              <ProtectedRoute>
-                <AdminList />
-              </ProtectedRoute>
+              <ProtectedAdminRoute>
+                <AdminDashboard />
+              </ProtectedAdminRoute>
             }
           />
 
           <Route
             path="/admin/add"
             element={
-              <ProtectedRoute>
+              <ProtectedAdminRoute>
                 <AddOrg />
-              </ProtectedRoute>
+              </ProtectedAdminRoute>
             }
           />
 
           <Route
             path="/admin/edit/:id"
             element={
-              <ProtectedRoute>
+              <ProtectedAdminRoute>
                 <EditOrg />
-              </ProtectedRoute>
+              </ProtectedAdminRoute>
             }
           />
 
+          {/* FALLBACK */}
+          <Route path="*" element={<Navigate to="/" />} />
         </Routes>
       </main>
 
-      {!isLoginPage && <Footer />}
-      <ChatBot />
+      {/* FOOTER */}
+      {!isAuthPage && <Footer />}
 
+      {/* CHATBOT */}
+      {!isAuthPage && <ChatBot />}
     </div>
   );
 }
