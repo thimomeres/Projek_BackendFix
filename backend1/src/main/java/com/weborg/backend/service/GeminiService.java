@@ -10,30 +10,32 @@ import java.util.*;
 @Service
 public class GeminiService {
 
-    @Value("${gemini.api.key}")
+    // 🔥 Lebih jelas kalau pakai nama groq
+    @Value("${groq.api.key}")
     private String apiKey;
 
     private final RestTemplate restTemplate = new RestTemplate();
 
     public String askGemini(String prompt) {
         try {
-            System.out.println("🔄 Calling Gemini API...");
-            System.out.println("Using model: gemini-2.0-flash");
+            System.out.println("🔄 Calling Groq API...");
 
-            String url = "https://generativelanguage.googleapis.com/v1/models/gemini-2.0-flash:generateContent?key=" + apiKey;
+            String url = "https://api.groq.com/openai/v1/chat/completions";
 
+            // ✅ MODEL SUDAH DIGANTI
             Map<String, Object> body = Map.of(
-                "contents", List.of(
+                "model", "llama-3.1-8b-instant",
+                "messages", List.of(
                     Map.of(
-                        "parts", List.of(
-                            Map.of("text", prompt)
-                        )
+                        "role", "user",
+                        "content", prompt
                     )
                 )
             );
 
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.APPLICATION_JSON);
+            headers.setBearerAuth(apiKey); // 🔥 WAJIB
 
             HttpEntity<Map<String, Object>> entity = new HttpEntity<>(body, headers);
 
@@ -47,22 +49,16 @@ public class GeminiService {
                 return "❌ AI tidak merespon";
             }
 
-            List candidates = (List) resBody.get("candidates");
+            List choices = (List) resBody.get("choices");
 
-            if (candidates == null || candidates.isEmpty()) {
+            if (choices == null || choices.isEmpty()) {
                 return "❌ Tidak ada hasil dari AI";
             }
 
-            Map first = (Map) candidates.get(0);
-            Map content = (Map) first.get("content");
-            List parts = (List) content.get("parts");
+            Map first = (Map) choices.get(0);
+            Map message = (Map) first.get("message");
 
-            if (parts == null || parts.isEmpty()) {
-                return "❌ AI tidak memberikan jawaban";
-            }
-
-            Map part = (Map) parts.get(0);
-            String result = part.get("text").toString();
+            String result = message.get("content").toString();
 
             System.out.println("✅ Response: " + result.substring(0, Math.min(100, result.length())) + "...");
 
@@ -70,16 +66,15 @@ public class GeminiService {
 
         } catch (Exception e) {
             String errorMsg = e.getMessage();
-            
-            // 🔥 JIKA QUOTA HABIS, RETURN NULL UNTUK FALLBACK KE DUMMY
+
             if (errorMsg != null && errorMsg.contains("429")) {
                 System.out.println("⚠️ QUOTA HABIS - Using dummy data fallback");
-                return null; // Signal untuk fallback
+                return null;
             }
-            
+
             System.out.println("❌ ERROR: " + errorMsg);
             e.printStackTrace();
-            return "ERROR GEMINI: " + errorMsg;
+            return "ERROR AI: " + errorMsg;
         }
     }
 }

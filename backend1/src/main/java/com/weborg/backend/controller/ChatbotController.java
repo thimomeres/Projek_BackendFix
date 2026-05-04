@@ -1,5 +1,7 @@
 package com.weborg.backend.controller;
 
+import com.weborg.backend.dto.ChatRequest;
+import com.weborg.backend.dto.ChatResponse;
 import com.weborg.backend.model.Organization;
 import com.weborg.backend.model.Pengurus;
 import com.weborg.backend.repository.OrganizationRepository;
@@ -19,88 +21,59 @@ public class ChatbotController {
     private final PengurusRepository pengurusRepository;
 
     @PostMapping
-    public Object chatbot(@RequestBody ChatRequest req) {
-
+    public ChatResponse chatbot(@RequestBody ChatRequest req) {
         if (req.getMessage() == null || req.getMessage().isEmpty()) {
             return new ChatResponse("Pesan kosong!");
         }
 
-        String text = req.getMessage().toLowerCase();
-
-        // 🔥 ambil nama organisasi setelah "dari"
+        // 1. Normalisasi input: huruf kecil dan hapus tanda baca umum agar tidak mengganggu pencarian database
+        String cleanText = req.getMessage().toLowerCase().replaceAll("[?.!]", "").trim();
+        
+        // 2. Logika pengambilan nama organisasi
         String orgName = null;
-        if (text.contains("dari")) {
-            orgName = text.split("dari")[1].trim();
-        }
-
-        // =====================
-        // JABATAN
-        // =====================
-        if (text.contains("ketua")) {
-            return getJabatan("ketua", "Ketua", orgName);
-        }
-
-        if (text.contains("wakil")) {
-            return getJabatan("wakil", "Wakil", orgName);
-        }
-
-        if (text.contains("sekretaris")) {
-            return getJabatan("sekretaris", "Sekretaris", orgName);
-        }
-
-        if (text.contains("bendahara")) {
-            return getJabatan("bendahara", "Bendahara", orgName);
-        }
-
-        if (text.contains("advisor")) {
-            return getJabatan("advisor", "Advisor", orgName);
-        }
-
-        // =====================
-        // DESKRIPSI
-        // =====================
-        if (text.contains("apa itu") || text.contains("deskripsi")) {
-
-            if (orgName == null) {
-                return new ChatResponse("Contoh: apa itu BEM");
+        if (cleanText.contains("dari")) {
+            // Mengambil teks setelah kata "dari"
+            String[] parts = cleanText.split("dari");
+            if (parts.length > 1) {
+                orgName = parts[1].trim();
             }
-
-            Organization org = organizationRepository
-                    .findByNamaOrganisasiContainingIgnoreCase(orgName);
-
-            if (org == null) {
-                return new ChatResponse("Organisasi tidak ditemukan");
+        } else {
+            // Jika tidak ada kata "dari", ambil kata terakhir sebagai asumsi nama organisasi
+            String[] words = cleanText.split("\\s+");
+            if (words.length > 1) {
+                orgName = words[words.length - 1];
             }
-
-            return new ChatResponse(org.getDeskripsi());
         }
 
-        // =====================
-        return new ChatResponse(
-                "Saya bisa bantu info organisasi 😊\n" +
-                "Contoh:\n- siapa ketua dari BEM\n- siapa bendahara dari UKM Musik"
-        );
+        // 3. Cek Jabatan
+        if (cleanText.contains("ketua")) return getJabatan("ketua", "Ketua", orgName);
+        if (cleanText.contains("wakil")) return getJabatan("wakil", "Wakil", orgName);
+        if (cleanText.contains("sekretaris")) return getJabatan("sekretaris", "Sekretaris", orgName);
+        if (cleanText.contains("bendahara")) return getJabatan("bendahara", "Bendahara", orgName);
+
+        // 4. Cek Deskripsi
+        if (cleanText.contains("apa itu") || cleanText.contains("deskripsi") || cleanText.contains("tentang")) {
+            if (orgName == null) return new ChatResponse("Mau tahu organisasi apa? Contoh: Apa itu BEM?");
+            Organization org = organizationRepository.findByNamaOrganisasiContainingIgnoreCase(orgName);
+            return (org != null) ? new ChatResponse(org.getDeskripsi()) : new ChatResponse("Organisasi '" + orgName + "' tidak ditemukan.");
+        }
+
+        return new ChatResponse("Saya bisa bantu info organisasi 😊\nContoh: siapa ketua dari BEM?");
     }
 
-    // =====================
     private ChatResponse getJabatan(String jabatan, String label, String orgName) {
-
-        if (orgName == null) {
-            return new ChatResponse("Contoh: siapa " + label.toLowerCase() + " dari BEM");
+        if (orgName == null || orgName.isEmpty()) {
+            return new ChatResponse("Sebutkan organisasinya juga ya. Contoh: siapa " + label.toLowerCase() + " dari BEM?");
         }
-
-        List<Pengurus> list = pengurusRepository
-                .findByJabatanAndOrganization_NamaOrganisasiContainingIgnoreCase(jabatan, orgName);
-
+        
+        // Menggunakan IgnoreCase untuk jabatan agar lebih aman
+        List<Pengurus> list = pengurusRepository.findByJabatanIgnoreCaseAndOrganization_NamaOrganisasiContainingIgnoreCase(jabatan, orgName);
+        
         if (list.isEmpty()) {
-            return new ChatResponse(label + " tidak ditemukan");
+            return new ChatResponse(label + " untuk organisasi '" + orgName + "' tidak ditemukan.");
         }
-
+        
         Pengurus p = list.get(0);
-
-        return new ChatResponse(
-                label + " dari " + p.getOrganization().getNamaOrganisasi() +
-                " adalah " + p.getNama()
-        );
+        return new ChatResponse(label + " dari " + p.getOrganization().getNamaOrganisasi() + " adalah " + p.getNama());
     }
 }

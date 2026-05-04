@@ -12,7 +12,8 @@ export default function AdminDashboard() {
   // =========================
   const loadData = async () => {
     const data = await getAllOrgs();
-    setOrgs(data);
+    // Data dari backend sekarang menggunakan struktur OrganizationResponse
+    setOrgs(data || []);
   };
 
   useEffect(() => {
@@ -49,9 +50,11 @@ export default function AdminDashboard() {
   // SAFE IMAGE
   // =========================
   const safeImage = (img) => {
-    if (!img) return "/no-image.png";
+    if (!img || typeof img !== "string" || img.trim() === "")
+      return "/no-image.png";
     if (img.startsWith("data:image")) return img;
     if (img.startsWith("http")) return img;
+    // Jika hanya string Base64 murni dari database
     return `data:image/jpeg;base64,${img}`;
   };
 
@@ -91,8 +94,8 @@ export default function AdminDashboard() {
             {/* IMAGE */}
             <div className="relative h-48 overflow-hidden bg-gray-900">
               <img
-                src={safeImage(org.image)}
-                alt={org.name}
+                src={safeImage(org.fotoOrganisasi)} // 🔄 FIX: dari org.image
+                alt={org.namaOrganisasi} // 🔄 FIX: dari org.name
                 className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300"
                 onError={(e) => (e.target.src = "/no-image.png")}
               />
@@ -103,14 +106,13 @@ export default function AdminDashboard() {
             <div className="p-6">
               {/* TITLE */}
               <h2 className="text-2xl font-bold mb-2 text-white group-hover:text-cyan-300 transition-colors">
-                {org.name}
+                {org.namaOrganisasi} {/* 🔄 FIX: dari org.name */}
               </h2>
 
               {/* DESC */}
               <p className="text-sm text-white/70 mb-4 line-clamp-2">
-                {Array.isArray(org.description)
-                  ? org.description[0]
-                  : org.description || "Tidak ada deskripsi"}
+                {org.deskripsi || "Tidak ada deskripsi"}{" "}
+                {/* 🔄 FIX: dari org.description */}
               </p>
 
               {/* ACTIONS */}

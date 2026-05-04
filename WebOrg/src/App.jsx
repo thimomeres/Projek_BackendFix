@@ -11,7 +11,7 @@ import LoginChoice from "./pages/LoginChoice";
 import UserLogin from "./pages/UserLogin";
 import Register from "./pages/Register";
 
-// 🔥 IMPORT RECOMMEND (SESUAI FOLDER KAMU)
+// 🔥 SESUAIKAN DENGAN NAMA FILE FISIK ANDA (Recomendation/Recomend.jsx)
 import Recommend from "./pages/Recommendation/ Recommend.jsx";
 
 import { Routes, Route, Navigate, useLocation } from "react-router-dom";
@@ -20,64 +20,57 @@ import { useState, useEffect } from "react";
 export default function App() {
   const location = useLocation();
 
-  // 🔥 halaman tanpa header/footer
-  const isAuthPage =
-    location.pathname === "/" ||
-    location.pathname === "/login" ||
-    location.pathname === "/user-login" ||
-    location.pathname === "/register";
-
   // 🔐 LOGIN STATE
   const [isLoggedIn, setIsLoggedIn] = useState(!!localStorage.getItem("token"));
 
-  // 🔄 AUTO UPDATE
+  // Halaman yang TIDAK menampilkan Header, Footer, dan Chatbot
+  // Sekarang "/" adalah UserLogin, jadi masuk ke daftar isAuthPage
+  const isAuthPage =
+    location.pathname === "/" ||
+    location.pathname === "/admin-login" || // Ganti path login admin agar tidak bentrok
+    location.pathname === "/register" ||
+    location.pathname === "/choice";
+
   useEffect(() => {
     const checkLogin = () => {
       setIsLoggedIn(!!localStorage.getItem("token"));
     };
-
     window.addEventListener("storage", checkLogin);
-
-    return () => {
-      window.removeEventListener("storage", checkLogin);
-    };
+    return () => window.removeEventListener("storage", checkLogin);
   }, []);
 
-  // 🔒 USER PROTECT
+  // 🔒 PROTECTED ROUTE (USER)
   const ProtectedRoute = ({ children }) => {
-    if (!isLoggedIn) {
-      return <Navigate to="/" replace />;
-    }
+    if (!isLoggedIn) return <Navigate to="/" replace />;
     return children;
   };
 
-  // 🔒 ADMIN PROTECT
+  // 🔒 PROTECTED ROUTE (ADMIN)
   const ProtectedAdminRoute = ({ children }) => {
     const role = localStorage.getItem("role");
-
-    if (!isLoggedIn || role !== "admin") {
-      return <Navigate to="/" replace />;
-    }
-
+    if (!isLoggedIn || role !== "admin") return <Navigate to="/" replace />;
     return children;
   };
 
   return (
     <div className="min-h-screen flex flex-col w-screen bg-[url('/uk.jpg')] bg-cover bg-center bg-no-repeat">
-      {/* HEADER */}
       {!isAuthPage && <Header />}
 
       <main className="flex-1 max-w-6xl mx-auto w-full p-6">
         <Routes>
-          {/* 🔥 LANDING */}
-          <Route path="/" element={<LoginChoice />} />
+          {/* 1. TAMPILAN AWAL: USER LOGIN */}
+          <Route path="/" element={<UserLogin />} />
 
-          {/* AUTH */}
-          <Route path="/login" element={<Login />} />
-          <Route path="/user-login" element={<UserLogin />} />
+          {/* 2. REGISTER */}
           <Route path="/register" element={<Register />} />
 
-          {/* 🔒 USER AREA */}
+          {/* 3. LOGIN ADMIN (Jika ingin dipisah) */}
+          <Route path="/admin-login" element={<Login />} />
+
+          {/* 4. PILIHAN LOGIN (Halaman lama jika masih butuh) */}
+          <Route path="/choice" element={<LoginChoice />} />
+
+          {/* 🔒 AREA SETELAH LOGIN USER */}
           <Route
             path="/home"
             element={
@@ -86,7 +79,6 @@ export default function App() {
               </ProtectedRoute>
             }
           />
-
           <Route
             path="/organization/:id"
             element={
@@ -95,8 +87,6 @@ export default function App() {
               </ProtectedRoute>
             }
           />
-
-          {/* 🔥 AI RECOMMEND */}
           <Route
             path="/recommend"
             element={
@@ -106,7 +96,7 @@ export default function App() {
             }
           />
 
-          {/* 🔒 ADMIN */}
+          {/* 🔒 AREA ADMIN */}
           <Route
             path="/admin"
             element={
@@ -115,7 +105,6 @@ export default function App() {
               </ProtectedAdminRoute>
             }
           />
-
           <Route
             path="/admin/add"
             element={
@@ -124,7 +113,6 @@ export default function App() {
               </ProtectedAdminRoute>
             }
           />
-
           <Route
             path="/admin/edit/:id"
             element={
@@ -139,10 +127,7 @@ export default function App() {
         </Routes>
       </main>
 
-      {/* FOOTER */}
       {!isAuthPage && <Footer />}
-
-      {/* CHATBOT */}
       {!isAuthPage && <ChatBot />}
     </div>
   );

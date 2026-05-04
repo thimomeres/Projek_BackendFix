@@ -62,34 +62,42 @@ public class AuthController {
 
     // ================= REGISTER =================
     @PostMapping("/register")
-    public Map<String, Object> register(@RequestBody User req) {
+public Map<String, Object> register(@RequestBody User req) {
 
-        try {
-            if (req == null || req.getUsername() == null || req.getPassword() == null) {
-                return response("ERROR", "DATA_TIDAK_LENGKAP");
-            }
-
-            Optional<User> existing = userRepository.findByUsername(req.getUsername());
-
-            if (existing.isPresent()) {
-                return response("ERROR", "USERNAME_SUDAH_DIGUNAKAN");
-            }
-
-            User newUser = new User();
-            newUser.setUsername(req.getUsername());
-            newUser.setPassword(req.getPassword());
-            newUser.setRole("user");
-
-            userRepository.save(newUser);
-
-            return response("SUCCESS", "REGISTER_BERHASIL");
-
-        } catch (Exception e) {
-            e.printStackTrace();
-            return response("ERROR", "SERVER_ERROR");
+    try {
+        if (req == null || req.getUsername() == null || req.getPassword() == null
+                || req.getNim() == null || req.getInterest() == null) {
+            return response("ERROR", "DATA_TIDAK_LENGKAP");
         }
-    }
 
+        Optional<User> existing = userRepository.findByUsername(req.getUsername());
+
+        if (existing.isPresent()) {
+            return response("ERROR", "USERNAME_SUDAH_DIGUNAKAN");
+        }
+
+        User newUser = new User();
+        newUser.setUsername(req.getUsername());
+        newUser.setPassword(req.getPassword());
+        newUser.setRole("user");
+        newUser.setNim(req.getNim());
+        newUser.setInterest(req.getInterest());
+
+        userRepository.save(newUser);
+
+        System.out.println("===== DEBUG REGISTER =====");
+        System.out.println("USERNAME: " + req.getUsername());
+        System.out.println("NIM: " + req.getNim());
+        System.out.println("INTEREST: " + req.getInterest());
+        System.out.println("==========================");
+
+        return response("SUCCESS", "REGISTER_BERHASIL");
+
+    } catch (Exception e) {
+        e.printStackTrace();
+        return response("ERROR", "SERVER_ERROR");
+    }
+}
     // ================= HELPER =================
     private Map<String, Object> response(String status, String message) {
         Map<String, Object> res = new HashMap<>();
@@ -98,3 +106,5 @@ public class AuthController {
         return res;
     }
 }
+
+// kalau mau strat data base sudo /Applications/XAMPP/xamppfiles/xampp startmysql

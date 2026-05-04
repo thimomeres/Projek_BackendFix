@@ -17,10 +17,9 @@ public class Pengurus {
     private String nama;
 
     @Lob
-    @Column(columnDefinition = "LONGTEXT")
+    @Column(name = "foto", columnDefinition = "LONGTEXT")
     private String foto;
 
-    // 🔥 RELASI KE ORGANIZATION
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "org_id", nullable = false)
     @JsonBackReference

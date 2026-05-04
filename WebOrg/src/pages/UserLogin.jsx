@@ -1,138 +1,155 @@
 import { useState } from "react";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
-import { User, Lock, ArrowLeft } from "lucide-react";
+import {
+  User,
+  Lock,
+  ArrowRight,
+  GraduationCap,
+  ShieldCheck,
+} from "lucide-react";
 
 export default function UserLogin() {
   const nav = useNavigate();
-
-  const [form, setForm] = useState({
-    username: "",
-    password: "",
-  });
-
+  const [form, setForm] = useState({ username: "", password: "" });
   const [loading, setLoading] = useState(false);
 
-  // =========================
-  // INPUT
-  // =========================
-  const handleChange = (e) => {
-    setForm({
-      ...form,
-      [e.target.name]: e.target.value,
-    });
-  };
-
-  // =========================
-  // LOGIN API (JWT)
-  // =========================
-  const handleLogin = async () => {
+  const handleLogin = async (e) => {
+    e.preventDefault();
     if (!form.username || !form.password) {
-      alert("Isi semua field!");
+      alert("Harap isi username dan password!");
       return;
     }
 
     try {
       setLoading(true);
-
       const res = await axios.post("http://localhost:5001/api/login", form);
 
-      console.log("USER LOGIN:", res.data);
-
-      if (res.data.status === "SUCCESS") {
-        // 🔥 CEK ROLE (WAJIB)
-        if (res.data.role !== "user") {
-          alert("Akun ini bukan user!");
-          return;
-        }
-
-        // 🔥 SIMPAN JWT ASLI
+      if (res.data.status === "SUCCESS" && res.data.role === "user") {
         localStorage.setItem("token", res.data.token);
-
-        // 🔥 SIMPAN ROLE
         localStorage.setItem("role", res.data.role);
 
-        // 🔄 update global state
         window.dispatchEvent(new Event("storage"));
-
-        // 🚀 redirect ke home
         nav("/home", { replace: true });
       } else {
-        alert(res.data.message || "Login gagal!");
+        alert("Login gagal! Pastikan Anda login menggunakan akun User.");
       }
     } catch (err) {
-      console.error("LOGIN ERROR:", err);
-
-      if (err.response) {
-        alert(err.response.data.message || "Login gagal!");
-      } else {
-        alert("Server tidak merespon!");
-      }
+      console.error(err);
+      alert(
+        "Error: " +
+          (err.response?.data?.message || "Terjadi kesalahan pada server"),
+      );
     } finally {
       setLoading(false);
     }
   };
 
-  // =========================
-  // UI
-  // =========================
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-green-600 via-teal-600 to-cyan-500 relative">
-      {/* BACK */}
-      <button
-        onClick={() => nav("/")}
-        className="absolute top-6 left-6 text-white flex gap-2 items-center bg-white/20 px-4 py-2 rounded-xl backdrop-blur hover:bg-white/30"
-      >
-        <ArrowLeft size={18} /> Kembali
-      </button>
+    <div className="min-h-[90vh] w-full flex items-center justify-center p-4">
+      <div className="w-full max-w-5xl flex flex-col md:flex-row items-center gap-10 md:gap-20 animate-in fade-in zoom-in duration-700">
+        {/* Sisi Kiri: Branding */}
+        <div className="flex-1 text-center md:text-left text-white">
+          <div className="inline-flex p-4 bg-white/10 rounded-3xl backdrop-blur-md border border-white/20 mb-6 shadow-xl">
+            <GraduationCap size={40} className="text-blue-400" />
+          </div>
+          <h1 className="text-5xl md:text-7xl font-extrabold leading-none tracking-tighter uppercase">
+            Platform <br />
+            <span className="text-blue-400">Mahasiswa</span> <br />
+            UNKLAB
+          </h1>
+          <p className="mt-6 text-slate-300 text-lg max-w-md leading-relaxed">
+            Akses rekomendasi organisasi berbasis AI dan kembangkan potensimu
+            bersama komunitas Universitas Klabat.
+          </p>
 
-      {/* CARD */}
-      <div className="bg-white/10 backdrop-blur-lg p-10 rounded-3xl shadow-xl w-full max-w-md text-white">
-        <h1 className="text-3xl font-bold text-center mb-2">User Login</h1>
-
-        <p className="text-center text-white/70 mb-6">Login sebagai pengguna</p>
-
-        {/* USERNAME */}
-        <div className="relative mb-4">
-          <User className="absolute left-3 top-3 text-white/70" size={20} />
-          <input
-            name="username"
-            placeholder="Username"
-            value={form.username}
-            onChange={handleChange}
-            className="w-full pl-10 p-3 rounded-xl bg-white/20 border border-white/30 focus:outline-none focus:ring-2 focus:ring-white"
-          />
+          {/* Tombol Tambahan untuk Login Admin di Sisi Kiri */}
+          <div className="mt-8 flex flex-col sm:flex-row items-center gap-4 justify-center md:justify-start">
+            <button
+              onClick={() => nav("/admin-login")}
+              className="flex items-center gap-2 bg-white/5 hover:bg-white/10 border border-white/10 px-6 py-3 rounded-2xl transition-all text-sm font-semibold"
+            >
+              <ShieldCheck size={18} className="text-red-400" />
+              Masuk sebagai Admin
+            </button>
+          </div>
         </div>
 
-        {/* PASSWORD */}
-        <div className="relative mb-6">
-          <Lock className="absolute left-3 top-3 text-white/70" size={20} />
-          <input
-            type="password"
-            name="password"
-            placeholder="Password"
-            value={form.password}
-            onChange={handleChange}
-            className="w-full pl-10 p-3 rounded-xl bg-white/20 border border-white/30 focus:outline-none focus:ring-2 focus:ring-white"
-          />
+        {/* Sisi Kanan: Form Login User */}
+        <div className="w-full max-w-md">
+          <div className="bg-white/10 backdrop-blur-2xl p-8 md:p-10 rounded-[3rem] border border-white/20 shadow-[0_25px_50px_-12px_rgba(0,0,0,0.5)]">
+            <div className="mb-8">
+              <h2 className="text-3xl font-bold text-white">User Login</h2>
+              <p className="text-slate-400 mt-2">
+                Masuk untuk menjelajahi organisasi
+              </p>
+            </div>
+
+            <form onSubmit={handleLogin} className="space-y-5">
+              <div className="relative group">
+                <User
+                  className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-blue-400 transition-colors"
+                  size={20}
+                />
+                <input
+                  required
+                  type="text"
+                  placeholder="Username"
+                  className="w-full pl-12 pr-4 py-4 rounded-2xl bg-black/20 border border-white/10 text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-all"
+                  onChange={(e) =>
+                    setForm({ ...form, username: e.target.value })
+                  }
+                />
+              </div>
+
+              <div className="relative group">
+                <Lock
+                  className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-blue-400 transition-colors"
+                  size={20}
+                />
+                <input
+                  required
+                  type="password"
+                  placeholder="Password"
+                  className="w-full pl-12 pr-4 py-4 rounded-2xl bg-black/20 border border-white/10 text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-all"
+                  onChange={(e) =>
+                    setForm({ ...form, password: e.target.value })
+                  }
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full py-4 bg-blue-600 hover:bg-blue-500 disabled:bg-blue-800 text-white font-bold rounded-2xl shadow-lg transition-all active:scale-[0.98] flex items-center justify-center gap-3 uppercase tracking-widest text-sm"
+              >
+                {loading ? (
+                  "Memproses..."
+                ) : (
+                  <>
+                    Masuk Sekarang <ArrowRight size={18} />
+                  </>
+                )}
+              </button>
+            </form>
+
+            <div className="mt-8 pt-6 border-t border-white/5 flex flex-col gap-4 text-center">
+              <button
+                onClick={() => nav("/register")}
+                className="text-blue-400 font-bold hover:text-blue-300 transition-colors text-sm"
+              >
+                Belum punya akun? Daftar Sekarang
+              </button>
+
+              <button
+                onClick={() => nav("/choice")}
+                className="text-slate-400 text-xs hover:text-white transition-colors"
+              >
+                Lihat opsi login lainnya
+              </button>
+            </div>
+          </div>
         </div>
-
-        {/* BUTTON */}
-        <button
-          onClick={handleLogin}
-          disabled={loading}
-          className="w-full py-3 bg-white text-green-600 font-bold rounded-xl hover:bg-gray-200 transition disabled:opacity-50"
-        >
-          {loading ? "Loading..." : "Login"}
-        </button>
-
-        {/* REGISTER */}
-        <p
-          onClick={() => nav("/register")}
-          className="text-center mt-5 text-white/80 cursor-pointer hover:underline"
-        >
-          Belum punya akun? Daftar
-        </p>
       </div>
     </div>
   );

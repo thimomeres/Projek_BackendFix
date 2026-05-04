@@ -1,4 +1,4 @@
-package com.weborg.backend.controller;
+package com.weborg.backend.dto;
 
 import lombok.Data;
 

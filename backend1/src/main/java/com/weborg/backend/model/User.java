@@ -17,5 +17,13 @@ public class User {
 
     @Column(nullable = false)
     private String password;
-    private String role; 
+
+    private String role;
+
+    // 🔥 TAMBAHAN WAJIB
+    @Column(nullable = false)
+    private String nim;
+
+    @Column(nullable = false)
+    private String interest;
 }

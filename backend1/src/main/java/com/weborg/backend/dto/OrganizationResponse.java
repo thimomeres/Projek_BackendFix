@@ -2,45 +2,36 @@ package com.weborg.backend.dto;
 
 import com.weborg.backend.model.Organization;
 import com.weborg.backend.model.Pengurus;
-
+import lombok.Builder;
 import lombok.Data;
 
 import java.util.List;
-import java.util.stream.Collectors;
 
 @Data
+@Builder
 public class OrganizationResponse {
-
     private Long id;
-    private String name;
-    private String image;
-    private String description;
+    private String namaOrganisasi;
+    private String fotoOrganisasi;
+    private String deskripsi;
+    private List<Pengurus> pengurus;
+    
+    private Double averageRating;
+    private Integer numberOfRatings;
+    // 🔥 UBAH DARI Integer KE Double AGAR SESUAI DENGAN ENTITY
+    private Double totalRating; 
 
-    private List<PengurusDTO> pengurus;
-
-    // =========================
-    // 🔥 STATIC MAPPING METHOD
-    // =========================
     public static OrganizationResponse fromEntity(Organization org) {
-
-        OrganizationResponse res = new OrganizationResponse();
-
-        // BASIC FIELD
-        res.setId(org.getId());
-        res.setName(org.getNamaOrganisasi());
-        res.setImage(org.getFotoOrganisasi());
-        res.setDescription(org.getDeskripsi());
-
-        // RELATION: PENGURUS
-        if (org.getPengurus() != null) {
-            List<PengurusDTO> pengurusList = org.getPengurus()
-                    .stream()
-                    .map(PengurusDTO::fromEntity)
-                    .collect(Collectors.toList());
-
-            res.setPengurus(pengurusList);
-        }
-
-        return res;
+        return OrganizationResponse.builder()
+                .id(org.getId())
+                .namaOrganisasi(org.getNamaOrganisasi())
+                .fotoOrganisasi(org.getFotoOrganisasi())
+                .deskripsi(org.getDeskripsi())
+                .pengurus(org.getPengurus())
+                .averageRating(org.getAverageRating())
+                .numberOfRatings(org.getNumberOfRatings())
+                // Sekarang pemetaan ini tidak akan error lagi
+                .totalRating(org.getTotalRating()) 
+                .build();
     }
 }

@@ -1,6 +1,7 @@
 package com.weborg.backend.controller;
 
 import com.weborg.backend.dto.OrganizationResponse;
+import com.weborg.backend.dto.RatingRequest;
 import com.weborg.backend.model.Organization;
 import com.weborg.backend.service.OrganizationService;
 import com.weborg.backend.service.GeminiService;
@@ -17,7 +18,11 @@ import java.util.HashMap;
 @RestController
 @RequestMapping("/api/organizations")
 @RequiredArgsConstructor
-@CrossOrigin(origins = "*")
+/**
+ * Mengizinkan akses dari origin React. 
+ * allowCredentials = "true" penting jika kamu menggunakan JWT/Session di masa depan.
+ */
+@CrossOrigin(origins = {"http://localhost:5173", "http://localhost:5174"}, allowCredentials = "true")
 public class OrganizationController {
 
     private final OrganizationService organizationService;
@@ -55,9 +60,12 @@ public class OrganizationController {
             return ResponseEntity.badRequest().body("Nama organisasi wajib diisi");
         }
 
-        Organization saved = organizationService.createOrganization(org);
-
-        return ResponseEntity.ok(saved);
+        try {
+            Organization saved = organizationService.createOrganization(org);
+            return ResponseEntity.ok(saved);
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError().body("Gagal menyimpan data: " + e.getMessage());
+        }
     }
 
     // =========================
@@ -69,10 +77,18 @@ public class OrganizationController {
             @RequestBody Organization org) {
 
         try {
+            /** 
+             * Update sekarang memproses data Organisasi sekaligus List Pengurus 
+             * yang dikirim dari Frontend.
+             */
             Organization updated = organizationService.updateOrganization(id, org);
             return ResponseEntity.ok(updated);
+        } catch (RuntimeException e) {
+            // Error jika ID tidak ditemukan (message dari Service)
+            return ResponseEntity.status(404).body(e.getMessage());
         } catch (Exception e) {
-            return ResponseEntity.status(404).body("Data tidak ditemukan");
+            // Error jika payload terlalu besar atau kendala database lainnya
+            return ResponseEntity.internalServerError().body("Gagal mengupdate data: " + e.getMessage());
         }
     }
 
@@ -89,8 +105,26 @@ public class OrganizationController {
         }
     }
 
+    // ===================================
+    // 🔥 GIVE RATING (ENDPOINT BARU)
+    // ===================================
+    @PostMapping("/{id}/rate")
+    public ResponseEntity<?> giveRating(
+            @PathVariable Long id, 
+            @RequestBody RatingRequest request) {
+        try {
+            // Memanggil logic perhitungan di OrganizationService
+            OrganizationResponse updatedOrg = organizationService.addRating(id, request.getRating());
+            return ResponseEntity.ok(updatedOrg);
+        } catch (RuntimeException e) {
+            return ResponseEntity.status(404).body(e.getMessage());
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError().body("Gagal memproses rating: " + e.getMessage());
+        }
+    }
+
     // =========================
-    // 🔥 AI RECOMMENDATION (DUMMY DATA)
+    // 🔥 AI RECOMMENDATION
     // =========================
     @PostMapping("/recommend")
     public ResponseEntity<?> recommend(@RequestBody Map<String, String> req) {

@@ -7,8 +7,8 @@ export default function AddOrg() {
   const nav = useNavigate();
 
   const [imageFile, setImageFile] = useState(null);
-  const [kegiatanFiles, setKegiatanFiles] = useState([]); // NEW: Foto Kegiatan
-  const [kegiatanPreviews, setKegiatanPreviews] = useState([]); // NEW: Preview Kegiatan
+  const [kegiatanFiles, setKegiatanFiles] = useState([]);
+  const [kegiatanPreviews, setKegiatanPreviews] = useState([]);
 
   const [pengurusFiles, setPengurusFiles] = useState({
     ketua: null,
@@ -59,20 +59,12 @@ export default function AddOrg() {
     (role, index = null) =>
     (e) => {
       const file = e.target.files[0];
-
       if (role === "advisor") {
         const newAdvisor = [...pengurusFiles.advisor];
         newAdvisor[index] = file;
-
-        setPengurusFiles({
-          ...pengurusFiles,
-          advisor: newAdvisor,
-        });
+        setPengurusFiles({ ...pengurusFiles, advisor: newAdvisor });
       } else {
-        setPengurusFiles({
-          ...pengurusFiles,
-          [role]: file,
-        });
+        setPengurusFiles({ ...pengurusFiles, [role]: file });
       }
     };
 
@@ -84,17 +76,14 @@ export default function AddOrg() {
         advisor: [...form.pengurus.advisor, { nama: "" }],
       },
     });
-
     setPengurusFiles({
       ...pengurusFiles,
       advisor: [...pengurusFiles.advisor, null],
     });
   };
 
-  // NEW: Handle Kegiatan File Upload
   const handleKegiatanUpload = (e) => {
     const files = Array.from(e.target.files);
-
     files.forEach((file) => {
       const reader = new FileReader();
       reader.onloadend = () => {
@@ -112,7 +101,6 @@ export default function AddOrg() {
     });
   };
 
-  // NEW: Remove Kegiatan Photo
   const removeKegiatanPhoto = (id) => {
     setKegiatanFiles((prev) =>
       prev.filter(
@@ -122,90 +110,49 @@ export default function AddOrg() {
     setKegiatanPreviews((prev) => prev.filter((p) => p.id !== id));
   };
 
-  // 🔥🔥🔥 FIX BESAR DI SINI (TANPA HAPUS LOGIKA LAMA)
-  const save = async () => {
-    // 🔥 Convert image file ke base64
-    let fotoOrganisasi = "";
-    if (imageFile) {
+  const convertToBase64 = (file) => {
+    return new Promise((resolve) => {
+      if (!file) return resolve("");
       const reader = new FileReader();
-      reader.onloadend = async () => {
-        fotoOrganisasi = reader.result;
+      reader.onloadend = () => resolve(reader.result);
+      reader.readAsDataURL(file);
+    });
+  };
 
-        // 🔥 ubah pengurus jadi array sesuai backend
-        const pengurusList = [
-          { jabatan: "Ketua", nama: form.pengurus.ketua.nama, foto: "" },
-          { jabatan: "Wakil", nama: form.pengurus.wakil.nama, foto: "" },
-          {
-            jabatan: "Sekretaris",
-            nama: form.pengurus.sekretaris.nama,
-            foto: "",
-          },
-          {
-            jabatan: "Bendahara",
-            nama: form.pengurus.bendahara.nama,
-            foto: "",
-          },
+  const save = async () => {
+    try {
+      const fotoOrgBase64 = await convertToBase64(imageFile);
 
-          ...form.pengurus.advisor.map((a) => ({
-            jabatan: "Advisor",
-            nama: a.nama,
-            foto: "",
-          })),
-        ];
-
-        const payload = {
-          namaOrganisasi: form.name,
-          fotoOrganisasi: fotoOrganisasi, // 🔥 GUNAKAN DARI BASE64
-          deskripsi: form.description[0],
-          pengurus: pengurusList,
-          fotoKegiatan: kegiatanFiles, // NEW: Add Kegiatan Photos
-        };
-
-        console.log("CREATE PAYLOAD:", payload);
-
-        try {
-          await createOrg(payload);
-          nav("/admin");
-        } catch (err) {
-          console.error(err);
-        }
-      };
-      reader.readAsDataURL(imageFile);
-    } else {
-      // 🔥 Jika tidak ada file, tetap lanjut simpan
-      const pengurusList = [
-        { jabatan: "Ketua", nama: form.pengurus.ketua.nama, foto: "" },
-        { jabatan: "Wakil", nama: form.pengurus.wakil.nama, foto: "" },
-        {
-          jabatan: "Sekretaris",
-          nama: form.pengurus.sekretaris.nama,
-          foto: "",
-        },
-        { jabatan: "Bendahara", nama: form.pengurus.bendahara.nama, foto: "" },
-
-        ...form.pengurus.advisor.map((a) => ({
-          jabatan: "Advisor",
-          nama: a.nama,
-          foto: "",
+      const roles = ["ketua", "wakil", "sekretaris", "bendahara"];
+      const corePengurus = await Promise.all(
+        roles.map(async (role) => ({
+          jabatan: role.charAt(0).toUpperCase() + role.slice(1),
+          nama: form.pengurus[role].nama,
+          foto: await convertToBase64(pengurusFiles[role]),
         })),
-      ];
+      );
+
+      const advisorPengurus = await Promise.all(
+        form.pengurus.advisor.map(async (adv, idx) => ({
+          jabatan: "Advisor",
+          nama: adv.nama,
+          foto: await convertToBase64(pengurusFiles.advisor[idx]),
+        })),
+      );
 
       const payload = {
         namaOrganisasi: form.name,
-        fotoOrganisasi: "",
+        fotoOrganisasi: fotoOrgBase64,
         deskripsi: form.description[0],
-        pengurus: pengurusList,
-        fotoKegiatan: kegiatanFiles, // NEW: Add Kegiatan Photos
+        pengurus: [...corePengurus, ...advisorPengurus],
+        fotoKegiatan: kegiatanFiles,
       };
 
-      console.log("CREATE PAYLOAD:", payload);
-
-      try {
-        await createOrg(payload);
-        nav("/admin");
-      } catch (err) {
-        console.error(err);
-      }
+      await createOrg(payload);
+      nav("/admin");
+    } catch (err) {
+      console.error(err);
+      alert("Gagal menyimpan data");
     }
   };
 
@@ -216,136 +163,168 @@ export default function AddOrg() {
           Tambah Organisasi
         </h1>
 
-        {/* NAMA */}
-        <input
-          name="name"
-          value={form.name}
-          onChange={handleBasicChange}
-          placeholder="Nama Organisasi"
-          className="w-full p-3 border rounded mb-4"
-        />
-
-        {/* UPLOAD LOGO */}
-        <label className="block mb-2 font-semibold">Upload Logo</label>
-        <div className="mb-4">
-          {imageFile && (
-            <img
-              src={URL.createObjectURL(imageFile)}
-              alt="preview"
-              className="w-32 h-32 object-cover mb-2 rounded border"
+        <div className="space-y-4">
+          <div>
+            <label className="block font-semibold mb-1">Nama Organisasi</label>
+            <input
+              name="name"
+              value={form.name}
+              onChange={handleBasicChange}
+              placeholder="Masukkan nama organisasi..."
+              className="w-full p-3 border rounded shadow-sm focus:ring-2 focus:ring-blue-400 outline-none"
             />
-          )}
-          <input
-            type="file"
-            accept="image/*"
-            onChange={(e) => setImageFile(e.target.files[0])}
-            className="w-full p-2 border rounded"
-          />
-          {imageFile && (
-            <span className="text-xs text-green-600">
-              ✔ File terpilih: {imageFile.name}
-            </span>
-          )}
+          </div>
+
+          <div>
+            <label className="block font-semibold mb-1">Logo Organisasi</label>
+            <div className="flex items-center gap-4 p-4 border-2 border-dashed rounded-lg">
+              {imageFile && (
+                <img
+                  src={URL.createObjectURL(imageFile)}
+                  alt="preview"
+                  className="w-24 h-24 object-cover rounded shadow"
+                />
+              )}
+              <input
+                type="file"
+                accept="image/*"
+                onChange={(e) => setImageFile(e.target.files[0])}
+                className="text-sm"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block font-semibold mb-1">Deskripsi</label>
+            <textarea
+              rows={4}
+              value={form.description[0]}
+              onChange={(e) =>
+                setForm({ ...form, description: [e.target.value] })
+              }
+              placeholder="Tuliskan deskripsi singkat..."
+              className="w-full p-3 border rounded shadow-sm focus:ring-2 focus:ring-blue-400 outline-none"
+            />
+          </div>
+
+          <div className="pt-4">
+            <h2 className="text-xl font-bold text-gray-800 border-b pb-2 mb-4">
+              Struktur Pengurus
+            </h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {["ketua", "wakil", "sekretaris", "bendahara"].map((role) => (
+                <div key={role} className="p-4 border rounded-xl bg-gray-50">
+                  <p className="capitalize font-bold text-blue-600 mb-2">
+                    {role}
+                  </p>
+                  <input
+                    placeholder={`Nama ${role}`}
+                    value={form.pengurus[role].nama}
+                    onChange={handlePengurusChange(role)}
+                    className="w-full p-2 border rounded mb-3 outline-none focus:border-blue-400"
+                  />
+                  <div className="flex items-center gap-3">
+                    <label className="flex items-center gap-2 px-3 py-1.5 bg-blue-600 text-white text-xs rounded cursor-pointer hover:bg-blue-700">
+                      <Image size={14} /> Upload Foto
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={handlePengurusFile(role)}
+                      />
+                    </label>
+                    {pengurusFiles[role] && (
+                      <span className="text-[10px] text-green-600 font-medium truncate max-w-[100px]">
+                        {pengurusFiles[role].name}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="pt-4">
+            <h2 className="text-xl font-bold text-gray-800 border-b pb-2 mb-4">
+              Advisor
+            </h2>
+            <div className="space-y-3">
+              {form.pengurus.advisor.map((adv, idx) => (
+                <div
+                  key={idx}
+                  className="flex flex-col md:flex-row gap-3 p-4 border rounded-xl bg-green-50"
+                >
+                  <input
+                    placeholder="Nama Advisor"
+                    value={adv.nama}
+                    onChange={handlePengurusChange("advisor", idx)}
+                    className="flex-1 p-2 border rounded outline-none focus:border-green-400"
+                  />
+                  <div className="flex items-center gap-3">
+                    <label className="flex items-center gap-2 px-3 py-1.5 bg-green-600 text-white text-xs rounded cursor-pointer">
+                      <Image size={14} /> Foto
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={handlePengurusFile("advisor", idx)}
+                      />
+                    </label>
+                    {pengurusFiles.advisor[idx] && (
+                      <span className="text-[10px] text-green-600 font-medium">
+                        {pengurusFiles.advisor[idx].name}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ))}
+              <button
+                onClick={handleAddAdvisor}
+                className="text-sm font-semibold text-green-700 hover:underline"
+              >
+                + Tambah Advisor
+              </button>
+            </div>
+          </div>
+
+          <div className="pt-4">
+            <h2 className="text-xl font-bold text-gray-800 border-b pb-2 mb-4">
+              Foto Kegiatan
+            </h2>
+            <div className="p-4 border-2 border-dashed rounded-xl">
+              <input
+                type="file"
+                multiple
+                accept="image/*"
+                onChange={handleKegiatanUpload}
+                className="mb-4 text-sm"
+              />
+              <div className="grid grid-cols-3 md:grid-cols-5 gap-3">
+                {kegiatanPreviews.map((p) => (
+                  <div key={p.id} className="relative group">
+                    <img
+                      src={p.url}
+                      className="w-full h-24 object-cover rounded-lg border"
+                    />
+                    <button
+                      onClick={() => removeKegiatanPhoto(p.id)}
+                      className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 shadow-lg"
+                    >
+                      <X size={12} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <button
+            onClick={save}
+            className="w-full mt-8 py-4 bg-blue-700 text-white font-bold rounded-xl shadow-lg hover:bg-blue-800 transition-all active:scale-[0.98]"
+          >
+            SIMPAN ORGANISASI
+          </button>
         </div>
-
-        {/* DESKRIPSI */}
-        <textarea
-          value={form.description[0]}
-          onChange={(e) => setForm({ ...form, description: [e.target.value] })}
-          placeholder="Deskripsi"
-          className="w-full p-3 border rounded mt-4"
-        />
-
-        {/* PENGURUS */}
-        <h2 className="mt-6 font-bold text-lg">Pengurus</h2>
-
-        {["ketua", "wakil", "sekretaris", "bendahara"].map((role) => (
-          <div key={role} className="border p-3 rounded mt-2">
-            <input
-              placeholder={`Nama ${role}`}
-              value={form.pengurus[role].nama}
-              onChange={handlePengurusChange(role)}
-              className="w-full p-2 border rounded mb-2"
-            />
-
-            {pengurusFiles[role] && (
-              <img
-                src={URL.createObjectURL(pengurusFiles[role])}
-                alt={`${role}-preview`}
-                className="w-24 h-24 object-cover mb-2 rounded border"
-              />
-            )}
-
-            <label className="text-xs bg-blue-500 text-white px-2 py-1 rounded cursor-pointer">
-              Upload Foto
-              <input
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={handlePengurusFile(role)}
-              />
-            </label>
-
-            {pengurusFiles[role] && (
-              <span className="text-xs text-green-600 ml-2">
-                ✔ {pengurusFiles[role].name}
-              </span>
-            )}
-          </div>
-        ))}
-
-        {/* ADVISOR */}
-        <h2 className="mt-6 font-bold text-lg">Advisor</h2>
-
-        {form.pengurus.advisor.map((adv, idx) => (
-          <div key={idx} className="border p-3 rounded mt-2">
-            <input
-              placeholder="Nama Advisor"
-              value={adv.nama}
-              onChange={handlePengurusChange("advisor", idx)}
-              className="w-full p-2 border rounded mb-2"
-            />
-
-            {pengurusFiles.advisor[idx] && (
-              <img
-                src={URL.createObjectURL(pengurusFiles.advisor[idx])}
-                alt={`advisor-${idx}-preview`}
-                className="w-24 h-24 object-cover mb-2 rounded border"
-              />
-            )}
-
-            <label className="text-xs bg-green-500 text-white px-2 py-1 rounded cursor-pointer">
-              Upload Foto
-              <input
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={handlePengurusFile("advisor", idx)}
-              />
-            </label>
-
-            {pengurusFiles.advisor[idx] && (
-              <span className="text-xs text-green-600 ml-2">
-                ✔ {pengurusFiles.advisor[idx].name}
-              </span>
-            )}
-          </div>
-        ))}
-
-        <button
-          onClick={handleAddAdvisor}
-          className="mt-3 px-4 py-2 bg-green-600 text-white rounded"
-        >
-          Tambah Advisor
-        </button>
-
-        {/* SAVE */}
-        <button
-          onClick={save}
-          className="w-full mt-6 py-3 bg-blue-600 text-white rounded"
-        >
-          Simpan
-        </button>
       </div>
     </div>
   );

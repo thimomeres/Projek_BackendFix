@@ -118,3 +118,37 @@ export const deleteOrg = async (id) => {
     return null;
   }
 };
+
+// =======================
+// REGISTRATION (NEW)
+// =======================
+export const registerToOrg = async (data) => {
+  try {
+    console.log("REGISTRATION PAYLOAD:", data);
+
+    const res = await axios.post("http://localhost:5001/registrations", data);
+
+    return res.data;
+  } catch (err) {
+    console.error("REGISTRATION ERROR:", err.response?.data || err);
+
+    if (err.response?.status === 400) {
+      alert("Error: " + (err.response?.data?.error || "Validasi gagal"));
+    }
+
+    return null;
+  }
+};
+
+// Get registrations for organization
+export const getRegistrations = async (orgId) => {
+  try {
+    const res = await axios.get(
+      `http://localhost:5001/registrations/org/${orgId}`,
+    );
+    return res.data;
+  } catch (err) {
+    console.error("GET REGISTRATIONS ERROR:", err);
+    return [];
+  }
+};

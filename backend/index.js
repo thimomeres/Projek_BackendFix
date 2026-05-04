@@ -420,6 +420,8 @@ app.delete("/organizations/:id", verifyToken, (req, res) => {
 // CHATBOT AI (DATABASE BASED)
 // =======================
 app.post("/chatbot", (req, res) => {
+  console.log("🤖 CHATBOT REQUEST:", req.body);
+
   const { message } = req.body;
 
   if (!message) {
@@ -427,6 +429,7 @@ app.post("/chatbot", (req, res) => {
   }
 
   const text = message.toLowerCase();
+  console.log("📝 TEXT:", text);
 
   // ambil nama organisasi setelah kata "dari"
   const getOrgName = () => {
@@ -436,6 +439,7 @@ app.post("/chatbot", (req, res) => {
 
   const queryJabatan = (jabatan, label) => {
     const orgName = getOrgName();
+    console.log(`🔍 QUERY JABATAN: ${jabatan}, ORG: ${orgName}`);
 
     if (!orgName) {
       return res.json({
@@ -452,8 +456,15 @@ app.post("/chatbot", (req, res) => {
       LIMIT 1
     `;
 
+    console.log("🔗 SQL PARAMS:", [jabatan, `%${orgName}%`]);
+
     db.query(sql, [jabatan, `%${orgName}%`], (err, result) => {
-      if (err) return res.status(500).json(err);
+      console.log("📊 DB RESULT:", { err, resultLength: result?.length });
+
+      if (err) {
+        console.error("❌ DB ERROR:", err);
+        return res.status(500).json({ reply: "Error query database" });
+      }
 
       if (result.length === 0) {
         return res.json({
@@ -506,15 +517,25 @@ app.post("/chatbot", (req, res) => {
       LIMIT 1
     `;
 
+    console.log("📖 QUERY DESKRIPSI:", [`%${orgName}%`]);
+
     db.query(sql, [`%${orgName}%`], (err, result) => {
-      if (err) return res.status(500).json(err);
+      console.log("📊 DB RESULT DESKRIPSI:", {
+        err,
+        resultLength: result?.length,
+      });
+
+      if (err) {
+        console.error("❌ DB ERROR DESKRIPSI:", err);
+        return res.status(500).json({ reply: "Error query database" });
+      }
 
       if (result.length === 0) {
         return res.json({ reply: "Organisasi tidak ditemukan" });
       }
 
       res.json({
-        reply: result[0].deskripsi,
+        reply: result[0].deskripsi || "Belum ada deskripsi",
       });
     });
 
@@ -524,6 +545,7 @@ app.post("/chatbot", (req, res) => {
   // =========================
   // DEFAULT
   // =========================
+  console.log("📢 DEFAULT RESPONSE");
   res.json({
     reply:
       "Saya bisa bantu info organisasi 😊\nContoh:\n- siapa ketua dari BEM\n- siapa bendahara dari UKM Musik",
