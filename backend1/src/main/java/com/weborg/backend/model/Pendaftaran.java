@@ -20,14 +20,17 @@ public class Pendaftaran {
     @JoinColumn(name = "org_id", nullable = false)
     private Organization organization;
 
+    @Column(name = "nama_lengkap")
     private String namaLengkap;
+
     private String nim;
     private String email;
     
-    @Column(columnDefinition = "TEXT")
+    @Column(name = "alasan_join", columnDefinition = "TEXT")
     private String alasanJoin;
 
     private String status = "PENDING"; 
 
+    @Column(name = "tanggal_daftar")
     private LocalDateTime tanggalDaftar = LocalDateTime.now();
 }

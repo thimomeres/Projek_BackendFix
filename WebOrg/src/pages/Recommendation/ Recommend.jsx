@@ -38,7 +38,7 @@ export default function Recommend() {
       className="min-h-screen flex flex-col items-center justify-center bg-cover bg-center"
       style={{ backgroundImage: "url('/uk.jpg')" }}
     >
-      <div className="bg-black/60 backdrop-blur-lg p-10 rounded-2xl w-full max-w-xl text-white">
+      <div className="bg-white/60 backdrop-blur-lg p-10 rounded-2xl w-full max-w-xl text-white">
         <h1 className="text-3xl font-bold mb-6 text-center">
           🤖 Rekomendasi Organisasi
         </h1>

@@ -18,7 +18,7 @@ public class OrganizationResponse {
     
     private Double averageRating;
     private Integer numberOfRatings;
-    // 🔥 UBAH DARI Integer KE Double AGAR SESUAI DENGAN ENTITY
+
     private Double totalRating; 
 
     public static OrganizationResponse fromEntity(Organization org) {
@@ -30,7 +30,7 @@ public class OrganizationResponse {
                 .pengurus(org.getPengurus())
                 .averageRating(org.getAverageRating())
                 .numberOfRatings(org.getNumberOfRatings())
-                // Sekarang pemetaan ini tidak akan error lagi
+            
                 .totalRating(org.getTotalRating()) 
                 .build();
     }

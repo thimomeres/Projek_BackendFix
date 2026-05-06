@@ -29,6 +29,7 @@ public class SecurityConfig {
                 .requestMatchers("/chatbot").permitAll()
                 .requestMatchers("/api/organizations/recommend").permitAll()
                 .requestMatchers("/api/pendaftaran/submit").permitAll()
+                .requestMatchers("/api/pendaftaran/all").hasAuthority("admin")
                 .anyRequest().authenticated()
             )
 

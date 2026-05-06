@@ -11,6 +11,8 @@ import LoginChoice from "./pages/LoginChoice";
 import UserLogin from "./pages/UserLogin";
 import Register from "./pages/Register";
 
+import AdminNotifications from "./pages/admin/AdminNotifications.jsx";
+
 // 🔥 SESUAIKAN DENGAN NAMA FILE FISIK ANDA (Recomendation/Recomend.jsx)
 import Recommend from "./pages/Recommendation/ Recommend.jsx";
 
@@ -118,6 +120,14 @@ export default function App() {
             element={
               <ProtectedAdminRoute>
                 <EditOrg />
+              </ProtectedAdminRoute>
+            }
+          />
+          <Route
+            path="/admin/notifications"
+            element={
+              <ProtectedAdminRoute>
+                <AdminNotifications />
               </ProtectedAdminRoute>
             }
           />
